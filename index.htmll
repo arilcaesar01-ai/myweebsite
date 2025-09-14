@@ -1,0 +1,304 @@
+import React, { useState } from "react";
+
+// NutriKu - Single-file React component
+// TailwindCSS utility classes assumed available in the host project.
+
+export default function NutriKuApp() {
+  const [page, setPage] = useState("menu");
+  const [age, setAge] = useState(20);
+  const [gender, setGender] = useState("female");
+  const [weight, setWeight] = useState(60); // kg
+  const [height, setHeight] = useState(165); // cm
+  const [bmiResult, setBmiResult] = useState(null);
+  const [bmrResult, setBmrResult] = useState(null);
+  const [macros, setMacros] = useState(null);
+
+  // Helper: round to n
+  const r = (v, n = 1) => Math.round(v * Math.pow(10, n)) / Math.pow(10, n);
+
+  function calculate() {
+    // BMI
+    const hMeters = height / 100;
+    const bmi = weight / (hMeters * hMeters);
+
+    // Category per user spec
+    let status = "";
+    if (bmi < 18.5) status = "Underweight";
+    else if (bmi >= 18.5 && bmi <= 24.9) status = "Normal";
+    else if (bmi >= 25 && bmi <= 29.9) status = "Overweight";
+    else status = "Obesitas";
+
+    // Harris-Benedict formulas (interpreted from your spec):
+    // Female: BMR = 655.1 + 9.56*W + 1.85*H - 4.68*Age
+    // Male:   BMR = 88.362 + 13.397*W + 4.799*H - 5.677*Age
+    // Note: We use these constants to follow your request.
+    let bmr = 0;
+    if (gender === "female") {
+      bmr = 655.1 + 9.56 * weight + 1.85 * height - 4.68 * age;
+    } else {
+      bmr = 88.362 + 13.397 * weight + 4.799 * height - 5.677 * age;
+    }
+
+    // Default activity multiplier = sedentary (1.2)
+    const activityMultiplier = 1.2;
+    const totalEnergy = bmr * activityMultiplier;
+
+    // Macros percentages: carbs 60%, fat 25%, protein 15%
+    const kcalCarb = totalEnergy * 0.6;
+    const kcalFat = totalEnergy * 0.25;
+    const kcalProtein = totalEnergy * 0.15;
+
+    // grams: carbs 4 kcal/g, protein 4 kcal/g, fat 9 kcal/g
+    const gramsCarb = kcalCarb / 4;
+    const gramsProtein = kcalProtein / 4;
+    const gramsFat = kcalFat / 9;
+
+    const macroData = {
+      totalEnergy: r(totalEnergy, 0),
+      carbs_kcal: r(kcalCarb, 0),
+      fat_kcal: r(kcalFat, 0),
+      protein_kcal: r(kcalProtein, 0),
+      carbs_g: r(gramsCarb, 0),
+      fat_g: r(gramsFat, 0),
+      protein_g: r(gramsProtein, 0),
+    };
+
+    setBmiResult({ bmi: r(bmi, 1), status });
+    setBmrResult(r(bmr, 0));
+    setMacros(macroData);
+    setPage("result");
+  }
+
+  // Create a sample daily menu that attempts to respect macro proportions.
+  function sampleMenu() {
+    if (!macros) return null;
+    const E = macros.totalEnergy;
+    // Split energy across meals (breakfast 25%, snack1 10%, lunch 30%, snack2 10%, dinner 25%)
+    const splits = { breakfast: 0.25, snack1: 0.1, lunch: 0.3, snack2: 0.1, dinner: 0.25 };
+    const meals = {
+      breakfast: {
+        name: "Sarapan: Oatmeal buah & telur",
+        desc: `1 porsi oatmeal (50 g) + 1 sdm madu + 1 buah pisang + 1 telur rebus. Cocok untuk memberikan karbohidrat, protein, dan lemak sehat.`,
+      },
+      snack1: {
+        name: "Selingan pagi: Yogurt dan kacang",
+        desc: "Yogurt rendah lemak 1 porsi + 15 g kacang almond.",
+      },
+      lunch: {
+        name: "Makan siang: Nasi, ikan bakar, sayur",
+        desc: "1 piring nasi (150 g), ikan bakar 100 g, tumis sayur (bayam/kol) dan sambal terasi kecil.",
+      },
+      snack2: {
+        name: "Selingan sore: Buah dan roti gandum",
+        desc: "1 apel + 1 iris roti gandum + 1 sdm selai kacang.",
+      },
+      dinner: {
+        name: "Makan malam: Sup ayam & sayur",
+        desc: "Sup ayam tanpa kulit, banyak sayuran, 1/2 piring nasi atau ubi panggang.",
+      },
+    };
+
+    const detailed = Object.entries(meals).map(([k, v]) => {
+      const kcal = Math.round(E * splits[k]);
+      // approximate macronutrient breakdown per meal following global macro ratios
+      const carbs_g = Math.round((kcal * 0.6) / 4);
+      const protein_g = Math.round((kcal * 0.15) / 4);
+      const fat_g = Math.round((kcal * 0.25) / 9);
+      return { key: k, ...v, kcal, carbs_g, protein_g, fat_g };
+    });
+
+    return detailed;
+  }
+
+  const menuList = (
+    <div className="p-6 max-w-3xl mx-auto">
+      <div className="flex items-center gap-4">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="rounded-full p-2 bg-green-100">
+          <path d="M4 12c0 4.418 3.582 8 8 8s8-3.582 8-8" stroke="#16A34A" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+          <path d="M12 4v8l3 3" stroke="#15803D" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+        <div>
+          <h1 className="text-2xl font-bold">NutriKu</h1>
+          <p className="text-sm text-gray-600">Teman sehat untuk hidup lebih baik dan seimbang</p>
+        </div>
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <button onClick={() => setPage("input") } className="p-4 rounded-2xl shadow-md bg-gradient-to-r from-green-300 to-green-100 hover:scale-[1.01] transition">
+          <div className="font-semibold">🔢 Hitung IMT & Kebutuhan Energi</div>
+          <div className="text-xs mt-1">Isi usia, jenis kelamin, berat, tinggi lalu tekan Hitung</div>
+        </button>
+
+        <button onClick={() => { if (bmiResult) setPage("macros"); else { setPage("input"); } }} className="p-4 rounded-2xl shadow-md bg-gradient-to-r from-yellow-100 to-yellow-50">
+          <div className="font-semibold">🍽️ Kebutuhan Zat Gizi Makro</div>
+          <div className="text-xs mt-1">Lihat kebutuhan kalori, karbohidrat, lemak, protein</div>
+        </button>
+
+        <button onClick={() => setPage("sampleMenu")} className="p-4 rounded-2xl shadow-md bg-gradient-to-r from-sky-100 to-sky-50">
+          <div className="font-semibold">📚 Contoh Menu Harian</div>
+          <div className="text-xs mt-1">Contoh menu pagi, siang, malam sesuai kebutuhan</div>
+        </button>
+
+        <button onClick={() => setPage("tips")} className="p-4 rounded-2xl shadow-md bg-gradient-to-r from-pink-100 to-pink-50">
+          <div className="font-semibold">📖 Tips Gizi & Resep</div>
+          <div className="text-xs mt-1">Tips singkat & resep sehat mudah dibuat</div>
+        </button>
+      </div>
+
+    </div>
+  );
+
+  const inputPage = (
+    <div className="p-6 max-w-3xl mx-auto">
+      <button className="text-sm text-blue-600 mb-4" onClick={() => setPage("menu")}>← Kembali</button>
+      <h2 className="text-xl font-semibold mb-4">Isi data untuk menghitung</h2>
+      <div className="grid gap-3">
+        <label className="text-sm">Usia (tahun)</label>
+        <input type="number" value={age} onChange={(e) => setAge(Number(e.target.value))} className="p-2 rounded-md border" />
+
+        <label className="text-sm">Jenis kelamin</label>
+        <select value={gender} onChange={(e) => setGender(e.target.value)} className="p-2 rounded-md border">
+          <option value="female">Perempuan</option>
+          <option value="male">Laki-laki</option>
+        </select>
+
+        <label className="text-sm">Berat badan (kg)</label>
+        <input type="number" value={weight} onChange={(e) => setWeight(Number(e.target.value))} className="p-2 rounded-md border" />
+
+        <label className="text-sm">Tinggi badan (cm)</label>
+        <input type="number" value={height} onChange={(e) => setHeight(Number(e.target.value))} className="p-2 rounded-md border" />
+
+        <div className="flex gap-2 mt-3">
+          <button onClick={calculate} className="px-4 py-2 rounded-lg bg-green-500 text-white">Hitung</button>
+          <button onClick={() => { setAge(20); setWeight(60); setHeight(165); setGender('female'); }} className="px-4 py-2 rounded-lg bg-gray-200">Reset</button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const resultPage = (
+    <div className="p-6 max-w-3xl mx-auto">
+      <button className="text-sm text-blue-600 mb-4" onClick={() => setPage("menu")}>← Kembali</button>
+      <h2 className="text-xl font-semibold">Hasil Perhitungan</h2>
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="p-4 rounded-xl shadow bg-white">
+          <h3 className="font-semibold">IMT (BMI)</h3>
+          <div className="text-3xl mt-2">{bmiResult?.bmi}</div>
+          <div className="text-sm text-gray-600 mt-1">Status: <span className="font-medium">{bmiResult?.status}</span></div>
+        </div>
+
+        <div className="p-4 rounded-xl shadow bg-white">
+          <h3 className="font-semibold">Kebutuhan Energi (perkiraan)</h3>
+          <div className="text-2xl mt-2">{bmrResult} kcal/hari (BMR)</div>
+          <div className="text-sm text-gray-600 mt-1">Total kebutuhan (est. aktivitas ringan): {macros?.totalEnergy} kcal/hari</div>
+        </div>
+      </div>
+
+      <div className="mt-6">
+        <button className="px-4 py-2 rounded-lg bg-yellow-400" onClick={() => setPage("macros")}>Lihat Rincian Makro</button>
+        <button className="ml-3 px-4 py-2 rounded-lg bg-sky-400 text-white" onClick={() => setPage('sampleMenu')}>Contoh Menu Harian</button>
+      </div>
+    </div>
+  );
+
+  const macrosPage = (
+    <div className="p-6 max-w-3xl mx-auto">
+      <button className="text-sm text-blue-600 mb-4" onClick={() => setPage("menu")}>← Kembali</button>
+      <h2 className="text-xl font-semibold">Kebutuhan Zat Gizi Makro</h2>
+      {!macros ? <p className="text-sm text-gray-500 mt-2">Silakan hitung dulu untuk melihat rincian.</p> : (
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="p-4 rounded-xl shadow bg-white">
+            <h3 className="font-semibold">Energi Harian</h3>
+            <div className="text-2xl mt-2">{macros.totalEnergy} kcal</div>
+          </div>
+
+          <div className="p-4 rounded-xl shadow bg-white">
+            <h3 className="font-semibold">Karbohidrat</h3>
+            <div className="mt-2">{macros.carbs_kcal} kcal ≈ {macros.carbs_g} g</div>
+          </div>
+
+          <div className="p-4 rounded-xl shadow bg-white">
+            <h3 className="font-semibold">Lemak</h3>
+            <div className="mt-2">{macros.fat_kcal} kcal ≈ {macros.fat_g} g</div>
+          </div>
+
+          <div className="p-4 rounded-xl shadow bg-white">
+            <h3 className="font-semibold">Protein</h3>
+            <div className="mt-2">{macros.protein_kcal} kcal ≈ {macros.protein_g} g</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const sample = sampleMenu();
+  const samplePage = (
+    <div className="p-6 max-w-3xl mx-auto">
+      <button className="text-sm text-blue-600 mb-4" onClick={() => setPage("menu")}>← Kembali</button>
+      <h2 className="text-xl font-semibold">Contoh Menu Harian</h2>
+      {!macros ? <p className="text-sm text-gray-500 mt-2">Silakan hitung dulu untuk menghasilkan contoh menu yang disesuaikan.</p> : (
+        <div className="mt-4 space-y-4">
+          {sample.map(m => (
+            <div key={m.key} className="p-4 rounded-xl shadow bg-white">
+              <h3 className="font-semibold">{m.name}</h3>
+              <p className="text-sm text-gray-600 mt-1">{m.desc}</p>
+              <div className="text-xs text-gray-700 mt-2">Est. energi: {m.kcal} kcal • Karbohidrat ≈ {m.carbs_g} g • Protein ≈ {m.protein_g} g • Lemak ≈ {m.fat_g} g</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  const tipsPage = (
+    <div className="p-6 max-w-3xl mx-auto">
+      <button className="text-sm text-blue-600 mb-4" onClick={() => setPage("menu")}>← Kembali</button>
+      <h2 className="text-xl font-semibold">Tips Gizi & Resep Singkat</h2>
+      <div className="mt-4 space-y-3">
+        <div className="p-4 rounded-xl shadow bg-white">
+          <h4 className="font-semibold">Tips sehari-hari</h4>
+          <ul className="list-disc ml-5 text-sm text-gray-700 mt-2">
+            <li>Penuhi piringmu dengan sayur, buah, protein tanpa lemak, dan sumber karbo kompleks.</li>
+            <li>Minum air cukup (sekitar 8 gelas/hari, sesuaikan dengan aktivitas).</li>
+            <li>Kurangi gula tambahan dan gorengan berlebihan.</li>
+          </ul>
+        </div>
+
+        <div className="p-4 rounded-xl shadow bg-white">
+          <h4 className="font-semibold">Resep singkat - Tumis sayur quinoa</h4>
+          <p className="text-sm text-gray-700 mt-2">Tumis bawang putih, tambahkan wortel, brokoli, paprika, aduk dengan quinoa matang, beri kecap asin sedikit dan taburi wijen.</p>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-green-50 to-white text-gray-800">
+      <header className="p-4 border-b">
+        <div className="max-w-3xl mx-auto flex justify-between items-center">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-green-200 flex items-center justify-center">🍃</div>
+            <div>
+              <div className="font-bold">NutriKu</div>
+              <div className="text-xs text-gray-600">Teman sehat harian</div>
+            </div>
+          </div>
+          <div>
+            <button onClick={() => setPage('menu')} className="text-sm px-3 py-1 rounded bg-white shadow">Menu</button>
+          </div>
+        </div>
+      </header>
+
+      <main className="py-6">
+        {page === 'menu' && menuList}
+        {page === 'input' && inputPage}
+        {page === 'result' && resultPage}
+        {page === 'macros' && macrosPage}
+        {page === 'sampleMenu' && samplePage}
+        {page === 'tips' && tipsPage}
+      </main>
+
+      <footer className="p-4 text-center text-xs text-gray-500">NutriKu • Contoh aplikasi edukasi gizi</footer>
+    </div>
+  );
+}
